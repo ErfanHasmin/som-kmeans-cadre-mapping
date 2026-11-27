@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cluster Mapping: Nodes vs. Original Observations</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .report-container { margin: 50px auto; max-width: 900px; }
+        .table thead { background-color: #198754 !important; color: white !important; }
+        .highlight-col { background-color: #f8f9fa; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container report-container">
+    <h3 class="text-center mb-3">Population Mapping Report (K=2)</h3>
+    <p class="text-muted text-center mb-5">
+        Mapping K-Means cluster assignments from the 784 SOM Prototype Vectors back to the original {{ "{:,}".format(total_cadres) }} Sub-PPKBD Cadre observations based on Best Matching Unit (BMU) coordinates.
+    </p>
+    
+    <div class="table-responsive shadow-sm">
+        <table class="table table-bordered table-hover text-center align-middle">
+            <thead>
+                <tr>
+                    <th rowspan="2" class="align-middle">Cluster Profile</th>
+                    <th colspan="1">SOM Reduction Layer</th>
+                    <th colspan="2">Original Population Layer</th>
+                </tr>
+                <tr>
+                    <th>Prototype Nodes Assigned</th>
+                    <th>Cadres Assigned (Observations)</th>
+                    <th>Population Percentage</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="text-start fw-bold">Cluster 1 (C1):<br><span class="fw-normal text-muted">{{ dist.C1.name }}</span></td>
+                    <td>{{ dist.C1.nodes }} nodes</td>
+                    <td class="highlight-col text-primary">{{ "{:,}".format(dist.C1.cadres) }}</td>
+                    <td>{{ dist.C1.cadre_percentage }}%</td>
+                </tr>
+                <tr>
+                    <td class="text-start fw-bold">Cluster 2 (C2):<br><span class="fw-normal text-muted">{{ dist.C2.name }}</span></td>
+                    <td>{{ dist.C2.nodes }} nodes</td>
+                    <td class="highlight-col text-danger">{{ "{:,}".format(dist.C2.cadres) }}</td>
+                    <td>{{ dist.C2.cadre_percentage }}%</td>
+                </tr>
+            </tbody>
+            <tfoot class="table-light fw-bold">
+                <tr>
+                    <td class="text-end">Total:</td>
+                    <td>784 nodes</td>
+                    <td>{{ "{:,}".format(total_cadres) }} cadres</td>
+                    <td>100.00%</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    <div class="alert alert-info text-center" role="alert">
+        <strong>SOM Quality Metrics:</strong> 
+        Quantization Error (QE) = {{ qe }} | 
+        Topographic Error (TE) = {{ te }}
+    </div>
+</div>
+
+</body>
+</html>

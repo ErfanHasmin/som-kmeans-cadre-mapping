@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white"><h4 class="mb-0 text-primary">Tahap 1: Ekstraksi Topologi SOM</h4></div>
+    <div class="card-body">
+        <form id="somForm">
+            <div class="row mb-3">
+                <div class="col-md-4"><label class="form-label">Grid X</label><input type="number" id="gridX" class="form-control" value="2"></div>
+                <div class="col-md-4"><label class="form-label">Grid Y</label><input type="number" id="gridY" class="form-control" value="2"></div>
+                <div class="col-md-4"><label class="form-label">Iterasi</label><input type="number" id="iterations" class="form-control" value="100"></div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100" id="btnSom">Eksekusi SOM</button>
+        </form>
+        
+        <div id="somResult" class="mt-4 d-none">
+            <div class="alert alert-success" id="somMessage"></div>
+            <pre class="bg-dark text-light p-3 rounded" id="somJsonOutput" style="max-height: 250px; overflow-y: auto;"></pre>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('somForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSom');
+    btn.innerHTML = 'Memproses... <span class="spinner-border spinner-border-sm"></span>';
+    btn.disabled = true;
+
+    const payload = {
+        grid_x: document.getElementById('gridX').value,
+        grid_y: document.getElementById('gridY').value,
+        iterations: document.getElementById('iterations').value
+    };
+
+    try {
+        const response = await fetch('/api/som-extract', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            // Simpan ke Session Storage untuk digunakan di tahap K-Means
+            sessionStorage.setItem('som_prototypes', JSON.stringify(data.prototypes));
+            
+            document.getElementById('somResult').classList.remove('d-none');
+            document.getElementById('somMessage').innerText = `Berhasil mereduksi dimensi menjadi ${data.total_nodes} Vektor Prototipe. Data siap dipartisi.`;
+            document.getElementById('somJsonOutput').innerText = JSON.stringify(data.prototypes, null, 2);
+        } else {
+            alert("Error: " + data.message);
+        }
+    } catch (err) { alert("Koneksi ke server gagal."); }
+    
+    btn.innerHTML = 'Eksekusi SOM';
+    btn.disabled = false;
+});
+</script>
+{% endblock %}

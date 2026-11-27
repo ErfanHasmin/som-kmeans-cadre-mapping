@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title or "K-Means Process" }} - Hybrid SOM-K-Means Clustering</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-maroon: #7A1C1C;
+            --accent-ivory: #FAF6EC;
+            --dark-slate: #1E293B;
+        }
+        body {
+            background-color: #F4F6F9;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: #2D3748;
+        }
+        .navbar-custom {
+            background-color: var(--primary-maroon);
+        }
+        .navbar-custom .navbar-brand,
+        .navbar-custom .nav-link {
+            color: var(--accent-ivory) !important;
+        }
+        .navbar-custom .nav-link.active {
+            font-weight: 700;
+            border-bottom: 2px solid var(--accent-ivory);
+        }
+        .card-header-maroon {
+            background-color: var(--primary-maroon);
+            color: #FFFFFF;
+        }
+        .metric-box {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-left: 4px solid var(--primary-maroon);
+            border-radius: 8px;
+            padding: 14px 16px;
+            height: 100%;
+        }
+        .metric-label {
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #64748B;
+            font-weight: 600;
+        }
+        .metric-value {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: var(--dark-slate);
+            margin-top: 4px;
+        }
+        .table thead th {
+            background-color: #F8FAFC;
+            color: #334155;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        .badge-dist {
+            font-size: 0.78rem;
+            margin-right: 4px;
+            margin-bottom: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom shadow-sm mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/som">
+                <i class="bi bi-diagram-3-fill me-2"></i>SOM-K-Means Cadre Mapping
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="/som">SOM Process</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/kmeans">K-Means Process</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/validation">Validation Model</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/insight">Insight Cluster</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/mapped-distribution">Mapped Distribution</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/cluster-profile">Cluster Profile</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container pb-5">
+        <!-- HEADER -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+            <div>
+                <h3 class="fw-bold mb-1" style="color: var(--primary-maroon);">
+                    <i class="bi bi-cpu me-2"></i>K-Means Partitioning & Convergence Analysis
+                </h3>
+                <p class="text-muted mb-0">
+                    Partisi vektor prototipe SOM (784 neuron) menggunakan algoritma Lloyd K-Means++ dan verifikasi konvergensi.
+                </p>
+            </div>
+            {% if convergence %}
+            <button class="btn btn-outline-dark btn-sm mt-2 mt-md-0" onclick="exportFinalCentroidsCSV()">
+                <i class="bi bi-download me-1"></i>Export Final Centroids (CSV)
+            </button>
+            {% endif %}
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- BAGIAN 1: RINGKASAN KONVERGENSI MODEL FINAL (SERVER-SIDE JINJA2)      -->
+        <!-- ===================================================================== -->
+        {% if convergence %}
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header card-header-maroon d-flex flex-wrap justify-content-between align-items-center py-3">
+                <span class="fw-semibold">
+                    <i class="bi bi-check-circle-fill me-2"></i>Final Model Convergence & Reproducibility Report (SOM 28&times;28 &rarr; K-Means K={{ convergence.n_clusters }})
+                </span>
+                <div>
+                    <span class="badge bg-light text-dark me-1">init: {{ convergence.init }}</span>
+                    <span class="badge bg-warning text-dark">random_state: {{ convergence.random_state }}</span>
+                </div>
+            </div>
+            <div class="card-body bg-white">
+                <!-- 4 Kartu Metrik Utama -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-3 col-sm-6">
+                        <div class="metric-box">
+                            <div class="metric-label">Actual Iterations to Convergence</div>
+                            <div class="metric-value text-primary">
+                                {{ convergence.n_iter }} <span class="fs-6 text-muted fw-normal">/ {{ convergence.max_iter }}</span>
+                            </div>
+                            <small class="text-muted">Tolerance (&epsilon;): {{ convergence.tol }}</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <div class="metric-box">
+                            <div class="metric-label">Convergence Status</div>
+                            <div class="metric-value text-success fs-5 mt-2">
+                                {% if convergence.converged %}
+                                    <i class="bi bi-check2-circle me-1"></i>Converged
+                                {% else %}
+                                    <i class="bi bi-exclamation-triangle me-1 text-warning"></i>Max Iter Reached
+                                {% endif %}
+                            </div>
+                            <small class="text-muted">Algorithm: <code>{{ convergence.algorithm }}</code></small>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <div class="metric-box">
+                            <div class="metric-label">Initializations & Empty Clusters</div>
+                            <div class="metric-value">
+                                {{ convergence.n_init }} <span class="fs-6 text-muted fw-normal">runs</span>
+                            </div>
+                            <small class="text-success fw-semibold">Empty Clusters: {{ convergence.empty_clusters }}</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <div class="metric-box">
+                            <div class="metric-label">Final WCSS & Node Split</div>
+                            <div class="metric-value">{{ convergence.wcss }}</div>
+                            <small class="text-muted">
+                                C1: <strong>{{ convergence.distribution.C1 }}</strong> | C2: <strong>{{ convergence.distribution.C2 }}</strong> nodes
+                            </small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabel Koordinat Centroid Final (K=2) -->
+                <h6 class="fw-bold text-secondary mb-2">
+                    <i class="bi bi-table me-1"></i>Final Cluster Centroid Coordinates (784 SOM Prototype Space)
+                </h6>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm text-center align-middle mb-0" id="finalCentroidsTable">
+                        <thead>
+                            <tr>
+                                <th>Cluster</th>
+                                <th>Assigned Nodes</th>
+                                <th>K1</th>
+                                <th>K2</th>
+                                <th>K3</th>
+                                <th>K4</th>
+                                <th>K5</th>
+                                <th>K6</th>
+                                <th>K7</th>
+                                <th>K8</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for centroid in convergence.centroids %}
+                            <tr>
+                                <td class="fw-bold">
+                                    {% if loop.index == 1 %}
+                                        <span class="badge bg-danger">Cluster 1 (C1)</span>
+                                    {% else %}
+                                        <span class="badge bg-success">Cluster 2 (C2)</span>
+                                    {% endif %}
+                                </td>
+                                <td class="fw-semibold">
+                                    {{ convergence.distribution['C' ~ loop.index] }} nodes
+                                </td>
+                                {% for val in centroid %}
+                                <td>{{ "%.4f"|format(val) }}</td>
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            Dataset <code>laporankinerja.csv</code> tidak ditemukan di direktori aplikasi sehingga ringkasan konvergensi otomatis tidak dapat dimuat.
+        </div>
+        {% endif %}
+
+        <!-- ===================================================================== -->
+        <!-- BAGIAN 2: SIMULASI MULTI-SKENARIO K-MEANS (K=2 s.d. K=10 VIA API)     -->
+        <!-- ===================================================================== -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white d-flex flex-wrap justify-content-between align-items-center py-3">
+                <span class="fw-semibold">
+                    <i class="bi bi-sliders me-2"></i>Multi-Scenario K-Means Execution (K = 2 to 10)
+                </span>
+                <span class="small text-light">Endpoint: <code>POST /api/kmeans-hybrid</code></span>
+            </div>
+            <div class="card-body bg-white">
+                <form id="kmeansForm" class="row g-3 align-items-end mb-4">
+                    <div class="col-md-4">
+                        <label for="inputType" class="form-label fw-semibold small">Sumber Matriks Input</label>
+                        <select class="form-select" id="inputType">
+                            <option value="prototypes" selected>SOM Prototypes (28&times;28 = 784 Nodes)</option>
+                            <option value="dataset">Raw Dataset Matrix (23,742 Records)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="minK" class="form-label fw-semibold small">Min Clusters (K)</label>
+                        <input type="number" class="form-control" id="minK" value="2" min="2" max="9" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="maxK" class="form-label fw-semibold small">Max Clusters (K)</label>
+                        <input type="number" class="form-control" id="maxK" value="10" min="3" max="15" required>
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="btn btn-danger w-100 fw-semibold" id="btnRunKmeans" style="background-color: var(--primary-maroon);">
+                            <i class="bi bi-play-fill me-1"></i>Jalankan Evaluasi K-Means
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Status Progress / Loading -->
+                <div id="loadingBox" class="alert alert-info d-none align-items-center">
+                    <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                    <span id="loadingText">Memproses ekstraksi SOM (28&times;28) dan iterasi K-Means...</span>
+                </div>
+
+                <!-- Error Alert -->
+                <div id="errorBox" class="alert alert-danger d-none"></div>
+
+                <!-- Tabel Hasil Skenario -->
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover align-middle text-center" id="scenariosTable">
+                        <thead>
+                            <tr>
+                                <th>Skenario (K)</th>
+                                <th>Iterasi Konvergensi (<code>n_iter</code>)</th>
+                                <th>Status</th>
+                                <th>Empty Clusters</th>
+                                <th>WCSS (Inertia)</th>
+                                <th>Silhouette Score</th>
+                                <th>Distribusi Anggota Klaster</th>
+                                <th>Centroid</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scenariosBody">
+                            <tr>
+                                <td colspan="8" class="text-muted py-4">
+                                    Klik tombol <strong>"Jalankan Evaluasi K-Means"</strong> untuk melihat jumlah iterasi konvergensi, WCSS, dan Silhouette Score dari K=2 hingga K=10.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DETAIL CENTROID PER SKENARIO K -->
+    <div class="modal fade" id="centroidModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header card-header-maroon">
+                    <h5 class="modal-title" id="centroidModalTitle">Detail Koordinat Centroid</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm text-center" id="modalCentroidTable">
+                            <thead>
+                                <tr>
+                                    <th>Cluster</th>
+                                    <th>K1</th>
+                                    <th>K2</th>
+                                    <th>K3</th>
+                                    <th>K4</th>
+                                    <th>K5</th>
+                                    <th>K6</th>
+                                    <th>K7</th>
+                                    <th>K8</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modalCentroidBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        let latestScenarios = [];
+
+        // Export tabel centroid final K=2 ke file CSV untuk verifikasi reviewer
+        function exportFinalCentroidsCSV() {
+            const table = document.getElementById('finalCentroidsTable');
+            if (!table) return;
+            let csv = [];
+            for (let row of table.rows) {
+                let cols = [];
+                for (let cell of row.cells) {
+                    cols.push('"' + cell.innerText.trim().replace(/"/g, '""') + '"');
+                }
+                csv.push(cols.join(','));
+            }
+            const blob = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'final_kmeans_centroids_k2.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Tampilkan modal centroid untuk skenario K tertentu
+        function showCentroidsModal(index) {
+            const scenario = latestScenarios[index];
+            if (!scenario) return;
+
+            document.getElementById('centroidModalTitle').innerText =
+                `Koordinat Centroid Skenario K = ${scenario.k} (Konvergen pada iterasi ke-${scenario.n_iter})`;
+
+            const tbody = document.getElementById('modalCentroidBody');
+            tbody.innerHTML = '';
+
+            scenario.centroids.forEach((row, idx) => {
+                const tr = document.createElement('tr');
+                let cells = `<td class="fw-bold">C${idx + 1}</td>`;
+                row.forEach(val => {
+                    cells += `<td>${Number(val).toFixed(4)}</td>`;
+                });
+                tr.innerHTML = cells;
+                tbody.appendChild(tr);
+            });
+
+            const modal = new bootstrap.Modal(document.getElementById('centroidModal'));
+            modal.show();
+        }
+
+        // Eksekusi Multi-Skenario K-Means via API
+        document.getElementById('kmeansForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            const inputType = document.getElementById('inputType').value;
+            const minK = parseInt(document.getElementById('minK').value);
+            const maxK = parseInt(document.getElementById('maxK').value);
+
+            const loadingBox = document.getElementById('loadingBox');
+            const loadingText = document.getElementById('loadingText');
+            const errorBox = document.getElementById('errorBox');
+            const btnRun = document.getElementById('btnRunKmeans');
+
+            errorBox.classList.add('d-none');
+            loadingBox.classList.remove('d-none');
+            loadingBox.classList.add('d-flex');
+            btnRun.disabled = true;
+
+            try {
+                let payload = {
+                    input_type: inputType,
+                    min_k: minK,
+                    max_k: maxK
+                };
+
+                // Jika memilih SOM Prototypes, cek sessionStorage atau ekstrak langsung dari /api/som-extract
+                if (inputType === 'prototypes') {
+                    let cachedPrototypes = sessionStorage.getItem('som_prototypes');
+                    if (cachedPrototypes) {
+                        payload.prototypes = JSON.parse(cachedPrototypes);
+                    } else {
+                        loadingText.innerText = 'Mengekstrak 784 vektor prototipe SOM (28x28, 100 iterasi)...';
+                        const somRes = await fetch('/api/som-extract', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ grid_x: 28, grid_y: 28, iterations: 100 })
+                        });
+                        const somData = await somRes.json();
+                        if (somData.status !== 'success') {
+                            throw new Error(somData.message || 'Gagal mengekstrak prototipe SOM.');
+                        }
+                        payload.prototypes = somData.prototypes;
+                        sessionStorage.setItem('som_prototypes', JSON.stringify(somData.prototypes));
+                    }
+                }
+
+                loadingText.innerText = `Menjalankan K-Means++ (n_init=10, tol=1e-4) untuk K=${minK} s.d. K=${maxK}...`;
+                const res = await fetch('/api/kmeans-hybrid', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+
+                if (data.status !== 'success') {
+                    throw new Error(data.message || 'Terjadi kesalahan pada komputasi K-Means.');
+                }
+
+                latestScenarios = data.scenarios;
+                sessionStorage.setItem('kmeans_scenarios', JSON.stringify(data.scenarios));
+
+                // Cari Silhouette tertinggi untuk penandaan otomatis
+                let bestSilhouette = -1;
+                data.scenarios.forEach(s => {
+                    if (s.silhouette > bestSilhouette) bestSilhouette = s.silhouette;
+                });
+
+                const tbody = document.getElementById('scenariosBody');
+                tbody.innerHTML = '';
+
+                data.scenarios.forEach((item, idx) => {
+                    const isOptimal = item.silhouette === bestSilhouette;
+                    const distBadges = Object.entries(item.distribution)
+                        .map(([clusterName, count]) =>
+                            `<span class="badge bg-secondary badge-dist">${clusterName}: ${count}</span>`
+                        )
+                        .join(' ');
+
+                    const tr = document.createElement('tr');
+                    if (isOptimal) {
+                        tr.classList.add('table-success');
+                    }
+
+                    tr.innerHTML = `
+                        <td class="fw-bold">
+                            K = ${item.k}
+                            ${isOptimal ? '<span class="badge bg-success ms-1">Optimal</span>' : ''}
+                        </td>
+                        <td class="fw-bold text-primary">${item.n_iter} <small class="text-muted fw-normal">/ ${item.max_iter}</small></td>
+                        <td>
+                            ${item.converged
+                                ? '<span class="badge bg-success">Converged</span>'
+                                : '<span class="badge bg-warning text-dark">Max Iter</span>'}
+                        </td>
+                        <td>${item.empty_clusters}</td>
+                        <td>${item.wcss.toFixed(4)}</td>
+                        <td class="fw-semibold">${item.silhouette.toFixed(4)}</td>
+                        <td class="text-start">${distBadges}</td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="showCentroidsModal(${idx})">
+                                <i class="bi bi-eye"></i> Lihat
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+            } catch (err) {
+                errorBox.innerText = 'Error: ' + err.message;
+                errorBox.classList.remove('d-none');
+            } finally {
+                loadingBox.classList.add('d-none');
+                loadingBox.classList.remove('d-flex');
+                btnRun.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

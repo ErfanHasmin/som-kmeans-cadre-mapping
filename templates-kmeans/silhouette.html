@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Silhouette Score</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        table { border-collapse: collapse; width: 40%; margin-bottom: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        img { border: 1px solid #ccc; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <h2>Silhouette Score Analysis</h2>
+    
+    <h3>Silhouette Values</h3>
+    <table>
+        <tr><th>Number of Clusters (k)</th><th>Silhouette Score</th></tr>
+        {% for k, score in silhouette_data.items() %}
+        <tr>
+            <td>{{ k }}</td>
+            <td>{{ "%.4f"|format(score) }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <h3>Silhouette Graph</h3>
+    <img src="data:image/png;base64,{{ plot_url }}" alt="Silhouette Graph">
+
+    <br><br>
+    <a href="/">Back to Home</a>
+</body>
+</html>

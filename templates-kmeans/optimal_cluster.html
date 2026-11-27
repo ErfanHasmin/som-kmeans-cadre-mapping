@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Optimal Cluster Population Viewer</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background-color: #f8f9fa; }
+        .container { max-width: 1200px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .control-panel { background: #e9ecef; padding: 15px; border-radius: 6px; margin-bottom: 20px; text-align: center; }
+        select, button { padding: 8px 12px; font-size: 14px; border-radius: 4px; border: 1px solid #ccc; margin: 0 10px; }
+        button { background-color: #28a745; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background-color: #218838; }
+        .plot-container { text-align: center; margin: 30px 0; }
+        .plot-container img { max-width: 100%; border: 1px solid #ddd; border-radius: 4px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .table-container { overflow-x: auto; margin-top: 20px; }
+        table { border-collapse: collapse; width: 100%; font-size: 14px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background-color: #343a40; color: white; }
+        tr:nth-child(even) { background-color: #f2f2f2; }
+        .badge-cluster { background-color: #6f42c1; color: white; padding: 4px 10px; border-radius: 12px; font-weight: bold; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Page 4: Optimal Cluster Population Map (k=7)</h2>
+        <p>This visualization uses <strong>Principal Component Analysis (PCA)</strong> to project 8-dimensional multi-attribute performance data (K1-K8) into a 2D space. This ensures all population clusters are clearly visible and separated without data points overlapping.</p>
+        
+        <form method="GET" action="/optimal-cluster">
+            <div class="control-panel">
+                <label for="filter_upt" style="font-weight: bold;">Filter by UPT Region:</label>
+                <select name="filter_upt" id="filter_upt">
+                    <option value="All" {% if selected_upt == 'All' %}selected{% endif %}>All UPT Regions</option>
+                    {% for upt in upt_list %}
+                        <option value="{{ upt }}" {% if upt == selected_upt %}selected{% endif %}>{{ upt }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit">Update Population Map</button>
+            </div>
+        </form>
+
+        <div class="plot-container">
+            <img src="data:image/png;base64,{{ plot_url }}" alt="PCA Cluster Population Scatter Plot">
+        </div>
+
+        <h3>Data Table Preview (Showing top 100 rows of {{ total_rows }} total records)</h3>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID Kader</th>
+                        <th>Bulan</th>
+                        <th>Tahun</th>
+                        <th>UPT</th>
+                        <th>K1</th>
+                        <th>K2</th>
+                        <th>K3</th>
+                        <th>K4</th>
+                        <th>K5</th>
+                        <th>K6</th>
+                        <th>K7</th>
+                        <th>K8</th>
+                        <th>Cluster Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in table_data %}
+                    <tr>
+                        <td>{{ row['id_kader'] }}</td>
+                        <td>{{ row['bulan'] }}</td>
+                        <td>{{ row['tahun'] }}</td>
+                        <td>{{ row['upt'] }}</td>
+                        <td>{{ row['K1'] }}</td>
+                        <td>{{ row['K2'] }}</td>
+                        <td>{{ row['K3'] }}</td>
+                        <td>{{ row['K4'] }}</td>
+                        <td>{{ row['K5'] }}</td>
+                        <td>{{ row['K6'] }}</td>
+                        <td>{{ row['K7'] }}</td>
+                        <td>{{ row['K8'] }}</td>
+                        <td><span class="badge-cluster">Cluster {{ row['7cluster'] }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <br>
+        <a href="/" style="font-size: 16px; text-decoration: none; color: #007bff;">← Back to Home</a>
+    </div>
+</body>
+</html>

@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white"><h4 class="mb-0 text-primary">Tahap 2: Partisi Spasial K-Means</h4></div>
+    <div class="card-body">
+        <form id="kmeansForm">
+            <div class="mb-3">
+                <label class="form-label">Sumber Data Input</label>
+                <select id="inputType" class="form-select">
+                    <option value="prototypes">Luaran Prototipe SOM (Two-Stage Hybrid)</option>
+                    <option value="dataset">Dataset Mentah Langsung (K-Means Murni)</option>
+                </select>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-6"><label class="form-label">Min Klaster (K)</label><input type="number" id="minK" class="form-control" value="2"></div>
+                <div class="col-md-6"><label class="form-label">Max Klaster (K)</label><input type="number" id="maxK" class="form-control" value="10"></div>
+            </div>
+            <button type="submit" class="btn btn-success w-100" id="btnKmeans">Eksekusi K-Means Paralel</button>
+        </form>
+
+        <div id="kmeansResult" class="mt-4 d-none">
+            <h5>Metrik Evaluasi & Arsitektur Sebaran Data</h5>
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle text-center mt-3">
+                    <thead class="table-dark">
+                        <tr>
+                            <th width="15%">Skenario (K)</th>
+                            <th width="20%">Elbow (WCSS)</th>
+                            <th width="20%">Silhouette Coefficient</th>
+                            <th width="45%">Sebaran Data (Anggota per Klaster)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="kmeansTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Kartu Informasi Konvergensi K-Means Final (K=2) -->
+{% if convergence %}
+<div class="card mb-4 border-primary shadow-sm">
+    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+        <strong>Final Model Convergence & Reproducibility Summary (SOM 28&times;28 &rarr; K-Means K=2)</strong>
+        <span class="badge bg-light text-dark">Seed: {{ convergence.random_state }}</span>
+    </div>
+    <div class="card-body">
+        <div class="row text-center mb-3">
+            <div class="col-md-3 mb-2">
+                <div class="p-2 border rounded bg-light">
+                    <small class="text-muted d-block">Actual Iterations to Convergence</small>
+                    <h4 class="text-primary fw-bold mb-0" id="k2-n-iter">
+                        {{ convergence.n_iter }} <small class="fs-6 text-muted">/ {{ convergence.max_iter }}</small>
+                    </h4>
+                </div>
+            </div>
+            <div class="col-md-3 mb-2">
+                <div class="p-2 border rounded bg-light">
+                    <small class="text-muted d-block">Convergence Status</small>
+                    <h5 class="text-success fw-bold mb-0 mt-1" id="k2-status">
+                        {{ "Converged (tol < 1e-4)" if convergence.converged else "Max Iter Reached" }}
+                    </h5>
+                </div>
+            </div>
+            <div class="col-md-3 mb-2">
+                <div class="p-2 border rounded bg-light">
+                    <small class="text-muted d-block">Initializations (`n_init`) & Algorithm</small>
+                    <h5 class="fw-bold mb-0 mt-1">{{ convergence.n_init }} &times; `{{ convergence.algorithm }}`</h5>
+                </div>
+            </div>
+            <div class="col-md-3 mb-2">
+                <div class="p-2 border rounded bg-light">
+                    <small class="text-muted d-block">Empty Clusters Observed</small>
+                    <h4 class="fw-bold mb-0" id="k2-empty">{{ convergence.empty_clusters }}</h4>
+                </div>
+            </div>
+        </div>
+
+        <p class="small text-muted mb-0">
+            <strong>Node Distribution (K=2):</strong>
+            Cluster 1 (C1) = <strong>{{ convergence.distribution.C1 }} nodes</strong> |
+            Cluster 2 (C2) = <strong>{{ convergence.distribution.C2 }} nodes</strong> |
+            Final WCSS = <strong>{{ convergence.wcss }}</strong>
+        </p>
+    </div>
+</div>
+{% endif %}
+
+<script>
+document.getElementById('kmeansForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnKmeans');
+    btn.innerHTML = 'Memproses Partisi... <span class="spinner-border spinner-border-sm"></span>';
+    btn.disabled = true;
+
+    const inputType = document.getElementById('inputType').value;
+    let payload = {
+        input_type: inputType,
+        min_k: document.getElementById('minK').value,
+        max_k: document.getElementById('maxK').value
+    };
+
+    if (inputType === 'prototypes') {
+        const storedPrototypes = sessionStorage.getItem('som_prototypes');
+        if (!storedPrototypes) {
+            alert("Vektor SOM belum dibuat! Silakan jalankan Tahap 1 (SOM Process) terlebih dahulu.");
+            btn.innerHTML = 'Eksekusi K-Means Paralel';
+            btn.disabled = false;
+            return;
+        }
+        payload.prototypes = JSON.parse(storedPrototypes);
+    }
+
+    try {
+        const response = await fetch('/api/kmeans-hybrid', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        
+        if (data.status === 'success') {
+            // --- TAMBAHKAN BARIS INI ---
+            sessionStorage.setItem('kmeans_results', JSON.stringify(data.scenarios));
+            // ---------------------------
+            document.getElementById('kmeansResult').classList.remove('d-none');
+            const tbody = document.getElementById('kmeansTableBody');
+            tbody.innerHTML = '';
+            
+            data.scenarios.forEach(sc => {
+                // --- PROSES RENDER SEBARAN DATA ---
+                let distributionHtml = '<div class="d-flex flex-wrap justify-content-center gap-1">';
+                for (const [clusterName, count] of Object.entries(sc.distribution)) {
+                    // Jika data diambil dari prototipe SOM, labelnya "Node", jika dataset mentah labelnya "Kader"
+                    let entityName = inputType === 'prototypes' ? 'Node' : 'Kader';
+                    distributionHtml += `<span class="badge bg-info text-dark border border-secondary shadow-sm">
+                                            ${clusterName}: <strong>${count}</strong> ${entityName}
+                                         </span>`;
+                }
+                distributionHtml += '</div>';
+                // ----------------------------------
+
+                const tr = `<tr>
+                    <td><strong>Skenario C${sc.k}</strong></td>
+                    <td class="text-danger fw-semibold">${sc.wcss}</td>
+                    <td class="text-primary fw-bold">${sc.silhouette}</td>
+                    <td>${distributionHtml}</td>
+                </tr>`;
+                tbody.innerHTML += tr;
+            });
+        } else {
+            alert("Error: " + data.message);
+        }
+    } catch (err) { 
+        alert("Koneksi ke server gagal. Pastikan server Flask berjalan."); 
+    }
+
+    btn.innerHTML = 'Eksekusi K-Means Paralel';
+    btn.disabled = false;
+});
+</script>
+{% endblock %}
+

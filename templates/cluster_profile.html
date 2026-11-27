@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title or "Cluster Profile" }} - Hybrid SOM-K-Means Clustering</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-maroon: #7A1C1C;
+            --accent-ivory: #FAF6EC;
+        }
+        body {
+            background-color: #F4F6F9;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: #2D3748;
+        }
+        .navbar-custom {
+            background-color: var(--primary-maroon);
+        }
+        .navbar-custom .navbar-brand,
+        .navbar-custom .nav-link {
+            color: var(--accent-ivory) !important;
+        }
+        .navbar-custom .nav-link.active {
+            font-weight: 700;
+            border-bottom: 2px solid var(--accent-ivory);
+        }
+        .card-header-maroon {
+            background-color: var(--primary-maroon);
+            color: #FFFFFF;
+        }
+        .table thead th {
+            background-color: #F8FAFC;
+            color: #1E293B;
+            font-size: 0.85rem;
+            text-align: center !important;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom shadow-sm mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/som">
+                <i class="bi bi-diagram-3-fill me-2"></i>SOM-K-Means Cadre Mapping
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="/som">SOM Process</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/kmeans">K-Means Process</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/validation">Validation Model</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/insight">Insight Cluster</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/mapped-distribution">Mapped Distribution</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/cluster-profile">Cluster Profile</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+            <div>
+                <h3 class="fw-bold mb-1" style="color: var(--primary-maroon);">
+                    <i class="bi bi-bullseye me-2"></i>Final Cluster Centroids & Operational Profile
+                </h3>
+                <p class="text-muted mb-0">
+                    Koordinat centroid final dalam ruang optimasi terstandarisasi <strong>[0, 1]</strong> dan skala operasional asli.
+                </p>
+            </div>
+            <button class="btn btn-outline-dark btn-sm mt-2 mt-md-0" onclick="exportStandardizedCSV()">
+                <i class="bi bi-download me-1"></i>Export Standardized Centroids (CSV)
+            </button>
+        </div>
+
+        <!-- CARD 1: FINAL CENTROIDS IN STANDARDIZED [0, 1] SPACE -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header card-header-maroon d-flex justify-content-between align-items-center py-3">
+                <span class="fw-semibold">
+                    <i class="bi bi-grid-3x3 me-2"></i>Final Centroids (Standardized [0, 1] Optimization Space)
+                </span>
+                {% if convergence %}
+                <span class="badge bg-light text-dark">
+                    Converged in {{ convergence.n_iter }} iterations (WCSS: {{ convergence.wcss }})
+                </span>
+                {% endif %}
+            </div>
+            <div class="card-body bg-white">
+                <div class="table-responsive" id="normTableWrapper">
+                    {{ table_norm | safe }}
+                </div>
+            </div>
+        </div>
+
+        <!-- CARD 2: PERBANDINGAN PER INDIKATOR (STANDARDIZED [0, 1] VS ORIGINAL SCALE) -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white py-3">
+                <span class="fw-semibold">
+                    <i class="bi bi-table me-2"></i>Multidimensional Indicator Comparison (Standardized [0, 1] vs. Original Operational Scale)
+                </span>
+            </div>
+            <div class="card-body bg-white">
+                <div class="table-responsive">
+                    {{ table_data | safe }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function exportStandardizedCSV() {
+            const table = document.querySelector('#normTableWrapper table');
+            if (!table) return;
+            let csv = [];
+            for (let row of table.rows) {
+                let cols = [];
+                for (let cell of row.cells) {
+                    cols.push('"' + cell.innerText.trim().replace(/"/g, '""') + '"');
+                }
+                csv.push(cols.join(','));
+            }
+            const blob = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'verification_kmeans_centroids_standardized.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>

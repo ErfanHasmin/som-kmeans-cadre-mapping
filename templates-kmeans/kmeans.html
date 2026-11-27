@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>K-Means Processing</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        table { border-collapse: collapse; width: 50%; margin-bottom: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+    </style>
+</head>
+<body>
+    <h2>K-Means Processing Results</h2>
+    <p>Data successfully processed and saved to: <strong>{{ output_file }}</strong></p>
+    
+    <h3>Data Distribution per Cluster Scenario</h3>
+    {% for k, counts in summary.items() %}
+        <h4>Scenario: {{ k }} Clusters</h4>
+        <table>
+            <tr><th>Cluster Label</th><th>Amount of Data</th></tr>
+            {% for cluster, count in counts.items() %}
+            <tr>
+                <td>Cluster {{ cluster }}</td>
+                <td>{{ count }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    {% endfor %}
+
+    <br>
+    <a href="/">Back to Home</a>
+</body>
+</html>

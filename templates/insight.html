@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Injeksi Pustaka Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="row mb-4">
+    <!-- Area Diagram Pencar (Scatter Plot) -->
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white">
+                <h5 class="mb-0 text-primary fw-bold">Pemetaan Spasial Kinerja (Scatter Plot)</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small">
+                    Visualisasi distribusi vektor prototipe pada arsitektur optimal. Sumbu X dan Y secara spesifik memproyeksikan indikator <strong>K5 (Penyuluhan)</strong> vs <strong>K7 (Akseptor MKJP)</strong> untuk mendeteksi fenomena <em>trade-off</em> lapangan secara kasat mata.
+                </p>
+                <canvas id="scatterChart" height="280"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Area Kesimpulan Cerdas (Smart Insight) -->
+    <div class="col-lg-5">
+        <div class="card shadow-sm border-0 h-100 bg-primary text-white">
+            <div class="card-body d-flex flex-column justify-content-center">
+                <h3 class="fw-bold mb-3"><i class="bi bi-lightbulb-fill text-warning"></i> Insight Eksekutif</h3>
+                <div id="insightText">
+                    <div class="spinner-border text-light" role="status"></div>
+                    <span class="ms-2">Menganalisis matriks multidimensi...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Area Tabel Karakteristik Centroid -->
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white">
+        <h5 class="mb-0 text-dark fw-bold">Profil Kompetensi Klaster (Centroid Analysis)</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered align-middle text-center">
+                <thead class="table-light">
+                    <tr>
+                        <th width="10%">Klaster</th>
+                        <th>K1-K5 (Rata-rata Administrasi)</th>
+                        <th>K6-K8 (Rata-rata Lapangan)</th>
+                        <th width="20%">Status Kinerja</th>
+                        <th width="30%">Rekomendasi Intervensi (DSS)</th>
+                    </tr>
+                </thead>
+                <tbody id="centroidTableBody">
+                    <!-- Diinjeksi oleh JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", async function() {
+    const storedScenarios = JSON.parse(sessionStorage.getItem('kmeans_results'));
+    const storedPrototypes = JSON.parse(sessionStorage.getItem('som_prototypes'));
+
+    if (!storedScenarios || !storedPrototypes) {
+        document.getElementById('insightText').innerHTML = "Data tidak ditemukan. Silakan jalankan Tahap 1 dan 2.";
+        return;
+    }
+
+    // 1. Cari K Optimal (Berdasarkan Silhouette Tertinggi di Sesi Sebelumnya)
+    let maxSilhouette = -1;
+    let optimalK = 2;
+    storedScenarios.forEach(sc => {
+        if (sc.silhouette > maxSilhouette) { maxSilhouette = sc.silhouette; optimalK = sc.k; }
+    });
+
+    // 2. Panggil API untuk mendapatkan titik Scatter dan Centroid
+    try {
+        const response = await fetch('/api/get-insight', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ k: optimalK, prototypes: storedPrototypes })
+        });
+        const data = await response.json();
+
+        if (data.status === 'success') {
+            renderScatterPlot(data.scatter, optimalK);
+            renderCentroidTable(data.centroids);
+        } else {
+            alert("Error: " + data.message);
+        }
+    } catch (err) {
+        alert("Gagal memuat data insight dari server.");
+    }
+
+    // --- FUNGSI RENDER SCATTER PLOT ---
+    function renderScatterPlot(scatterData, k) {
+        const colors = ['#dc3545', '#198754', '#0d6efd', '#ffc107', '#6f42c1', '#fd7e14', '#20c997', '#0dcaf0', '#6c757d', '#000000'];
+        const datasets = [];
+
+        // Kelompokkan titik data berdasarkan label klasternya
+        for (let i = 0; i < k; i++) {
+            const clusterPoints = scatterData.filter(pt => pt.cluster === i);
+            datasets.push({
+                label: `Klaster C${i + 1}`,
+                data: clusterPoints, // Otomatis membaca properti {x, y}
+                backgroundColor: colors[i],
+                borderColor: '#ffffff',
+                borderWidth: 1,
+                pointRadius: 6,
+                pointHoverRadius: 9
+            });
+        }
+
+        const ctx = document.getElementById('scatterChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'scatter',
+            data: { datasets: datasets },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'bottom' },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => `K5: ${ctx.parsed.x.toFixed(2)}, K7: ${ctx.parsed.y.toFixed(2)}`
+                        }
+                    }
+                },
+                scales: {
+                    x: { title: { display: true, text: 'Sumbu X: Intensitas Penyuluhan (K5)', font: {weight: 'bold'} } },
+                    y: { title: { display: true, text: 'Sumbu Y: Capaian Akseptor MKJP (K7)', font: {weight: 'bold'} } }
+                }
+            }
+        });
+    }
+
+    // --- FUNGSI RENDER TABEL & INSIGHT TEXT ---
+    function renderCentroidTable(centroids) {
+        const tbody = document.getElementById('centroidTableBody');
+        let html = '';
+        let tradeoffDetected = false;
+
+        centroids.forEach((centroid, index) => {
+            // Hitung rata-rata dimensi admin (K1-K5) dan lapangan (K6-K8)
+            const meanAdmin = (centroid.slice(0, 5).reduce((a, b) => a + b, 0) / 5).toFixed(2);
+            const meanField = (centroid.slice(5, 8).reduce((a, b) => a + b, 0) / 3).toFixed(2);
+            
+            let status = "";
+            let badge = "";
+            let recomendation = "";
+
+            // Logika Deteksi Trade-off Sederhana Berdasarkan Nilai
+            if (meanAdmin > 0.8 && meanField > 1.5) {
+                status = "Komprehensif Unggulan"; badge = "bg-success";
+                recomendation = "Prioritaskan untuk insentif penuh dan jadikan mentor lapangan.";
+            } else if (meanAdmin > 0.8 && meanField <= 1.5) {
+                status = "Trade-Off Lapangan"; badge = "bg-warning text-dark"; tradeoffDetected = true;
+                recomendation = "Diperlukan Cross-Training strategi rekrutmen akseptor KB riil.";
+            } else if (meanAdmin <= 0.8 && meanField > 1.5) {
+                status = "Trade-Off Administratif"; badge = "bg-info text-dark"; tradeoffDetected = true;
+                recomendation = "Pendampingan penyusunan laporan digital via SIKEDE.";
+            } else {
+                status = "Underperform (Rendah)"; badge = "bg-danger";
+                recomendation = "Audit kinerja mendalam atau evaluasi keberlanjutan kontrak.";
+            }
+
+            html += `
+                <tr>
+                    <td class="fw-bold fs-5">C${index + 1}</td>
+                    <td>${meanAdmin}</td>
+                    <td>${meanField}</td>
+                    <td><span class="badge ${badge} p-2">${status}</span></td>
+                    <td class="text-start small">${recomendation}</td>
+                </tr>
+            `;
+        });
+        tbody.innerHTML = html;
+
+        // Update Teks Kesimpulan Eksekutif
+        const insightText = document.getElementById('insightText');
+        if (tradeoffDetected) {
+            insightText.innerHTML = `
+                <p class="mb-0 fs-6">Sistem mendeteksi adanya fenomena <strong>Disparitas Kinerja (Trade-off)</strong> yang bersembunyi di balik persentase agregasi total.</p>
+                <hr class="border-light opacity-50">
+                <p class="mb-0 small opacity-75">Terdapat kelompok kader dengan kepatuhan laporan (K1-K5) yang sangat tinggi, namun gagal merealisasikan target akseptor di lapangan (K7), dan sebaliknya. Intervensi kebijakan wajib dipersonalisasi sesuai tabel matriks di bawah.</p>
+            `;
+        } else {
+            insightText.innerHTML = `<p class="fs-6">Kinerja berjenjang normal. Terapkan sistem <em>reward and punishment</em> sesuai skala klaster C1 hingga C${centroids.length}.</p>`;
+        }
+    }
+});
+</script>
+{% endblock %}

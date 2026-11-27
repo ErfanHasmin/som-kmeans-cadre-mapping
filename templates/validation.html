@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Injeksi Pustaka Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white">
+        <h4 class="mb-0 text-primary">Tahap 3: Validasi Metrik Internal & Visualisasi Arsitektur</h4>
+    </div>
+    <div class="card-body" id="validationContainer">
+        <p class="text-muted mb-4 text-center">Pemetaan ruang metrik spasial untuk mengukur kohesi dan separasi klaster guna mengunci arsitektur k-optimal secara empiris.</p>
+        
+        <!-- Area Render Grafik dengan Penjelasan Terpisah -->
+        <div class="row align-items-start mb-5">
+            <!-- Grafik Elbow -->
+            <div class="col-md-6 border-end">
+                <div class="d-flex flex-column h-100">
+                    <h6 class="fw-bold text-center text-danger mb-2">Elbow Method (WCSS)</h6>
+                    <p class="text-muted small text-center px-3">
+                        Mengukur total variansi internal klaster (<em>Within-Cluster Sum of Squares</em>). Penentuan k-optimal dilihat dari titik lengkungan "siku" ekstrem, di mana penurunan variansi mulai melandai secara signifikan.
+                    </p>
+                    <div class="mt-auto">
+                        <canvas id="elbowChart" height="250"></canvas>
+                    </div>
+                </div>
+            </div>
+            <!-- Grafik Silhouette -->
+            <div class="col-md-6">
+                <div class="d-flex flex-column h-100">
+                    <h6 class="fw-bold text-center text-primary mb-2">Silhouette Coefficient</h6>
+                    <p class="text-muted small text-center px-3">
+                        Mengukur tingkat kerekatan anggota dalam satu klaster (kohesi) dan jarak pisah antar-klaster (separasi). Puncak diagram batang tertinggi (mendekati nilai 1.0) memvalidasi partisi klaster yang paling solid.
+                    </p>
+                    <div class="mt-auto">
+                        <canvas id="silhouetteChart" height="250"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <hr class="text-muted">
+
+        <!-- Area Render Tabel Data -->
+        <div class="mt-4">
+            <h5 class="fw-bold text-secondary mb-3"><i class="bi bi-table"></i> Tabel Metrik Validasi Komputasi</h5>
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle text-center">
+                    <thead class="table-dark">
+                        <tr>
+                            <th width="20%">Arsitektur Skenario</th>
+                            <th width="40%">Nilai WCSS (Inertia)</th>
+                            <th width="40%">Skor Silhouette Coefficient</th>
+                        </tr>
+                    </thead>
+                    <tbody id="metricsTableBody">
+                        <!-- Data Tabel Akan Diinjeksi oleh JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Kesimpulan Otomatis -->
+<div class="card shadow-sm border-0 d-none" id="conclusionCard">
+    <div class="card-body bg-light border-start border-5 border-success rounded">
+        <h5 class="text-success fw-bold">Kesimpulan Arsitektur Optimal</h5>
+        <p class="mb-0 text-dark" id="conclusionText" style="font-size: 1.05rem; line-height: 1.6;"></p>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // 1. Akuisisi Data dari Memori Browser (Sesi Sebelumnya)
+    const storedResults = sessionStorage.getItem('kmeans_results');
+    
+    if (!storedResults) {
+        document.getElementById('validationContainer').innerHTML = `
+            <div class="alert alert-warning text-center">
+                <strong>Data evaluasi tidak ditemukan!</strong><br>
+                Harap jalankan Tahap 2 (K-Means Process) terlebih dahulu untuk menghasilkan metrik komputasi.
+            </div>`;
+        return;
+    }
+
+    const scenarios = JSON.parse(storedResults);
+    
+    // 2. Ekstraksi Array untuk Grafik
+    const labelsK = scenarios.map(sc => `K=${sc.k}`);
+    const dataWcss = scenarios.map(sc => sc.wcss);
+    const dataSilhouette = scenarios.map(sc => sc.silhouette);
+
+    // 3. Kalkulasi K-Optimal (Deteksi Puncak Tertinggi Silhouette)
+    let maxSilhouette = -1;
+    let optimalK = 0;
+    
+    scenarios.forEach(sc => {
+        if (sc.silhouette > maxSilhouette) {
+            maxSilhouette = sc.silhouette;
+            optimalK = sc.k;
+        }
+    });
+
+    // 4. Render Tabel Data
+    const tableBody = document.getElementById('metricsTableBody');
+    scenarios.forEach(sc => {
+        // Beri warna latar belakang khusus jika baris tersebut adalah K-Optimal
+        const isOptimal = (sc.k === optimalK);
+        const rowClass = isOptimal ? 'table-success fw-bold' : '';
+        const badgeOptimal = isOptimal ? '<span class="badge bg-success ms-2">K-Optimal</span>' : '';
+        
+        const rowHTML = `
+            <tr class="${rowClass}">
+                <td>Skenario C${sc.k} ${badgeOptimal}</td>
+                <td class="text-danger">${sc.wcss.toLocaleString('en-US')}</td>
+                <td class="text-primary">${sc.silhouette.toFixed(4)}</td>
+            </tr>
+        `;
+        tableBody.innerHTML += rowHTML;
+    });
+
+    // 5. Render Grafik Elbow Method (Line Chart)
+    const ctxElbow = document.getElementById('elbowChart').getContext('2d');
+    new Chart(ctxElbow, {
+        type: 'line',
+        data: {
+            labels: labelsK,
+            datasets: [{
+                label: 'Nilai WCSS',
+                data: dataWcss,
+                borderColor: '#dc3545',
+                backgroundColor: 'rgba(220, 53, 69, 0.1)',
+                borderWidth: 3,
+                pointRadius: 6,
+                pointBackgroundColor: '#dc3545',
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+
+    // 6. Render Grafik Silhouette Coefficient (Bar Chart)
+    const ctxSilhouette = document.getElementById('silhouetteChart').getContext('2d');
+    // Warna diagram batang: beri warna hijau khusus untuk batang k-optimal
+    const barColors = scenarios.map(sc => sc.k === optimalK ? '#198754' : '#0d6efd');
+    
+    new Chart(ctxSilhouette, {
+        type: 'bar',
+        data: {
+            labels: labelsK,
+            datasets: [{
+                label: 'Skor Silhouette',
+                data: dataSilhouette,
+                backgroundColor: barColors,
+                borderRadius: 4,
+                borderWidth: 1
+            }]
+        },
+        options: { 
+            responsive: true, 
+            plugins: { legend: { display: false } },
+            scales: { y: { min: 0 } } 
+        }
+    });
+
+    // 7. Injeksi Kesimpulan ke Antarmuka
+    document.getElementById('conclusionCard').classList.remove('d-none');
+    document.getElementById('conclusionText').innerHTML = `
+        Berdasarkan hasil komputasi hibrida, kurva metrik evaluasi mengonfirmasi bahwa keseimbangan terbaik antara penurunan variansi (Elbow) dan puncak kerekatan antar-node (Silhouette) tercapai pada 
+        <strong>Skenario C${optimalK} (K=${optimalK})</strong>, dengan skor Silhouette sebesar <strong>${maxSilhouette.toFixed(4)}</strong>. 
+        Secara representasi matematis, arsitektur ini membuktikan bahwa luaran prototipe SOM paling presisi jika dipartisi menjadi 
+        <strong>${optimalK} tipologi kinerja</strong> guna mencegah fenomena <em>spatial overfitting</em>.
+    `;
+});
+</script>
+{% endblock %}

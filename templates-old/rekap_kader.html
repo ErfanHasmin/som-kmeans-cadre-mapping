@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Top 10 Kader SUB PPKBD - SIKEDE</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { display: flex; flex-direction: column; min-height: 100vh; background-color: #f8f9fa; }
+        .header-banner {background: linear-gradient(135deg, #4A0E17 0%, #781D2A 100%);color: white;padding: 35px 0; 
+}
+        .upt-card { background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 35px; border: none; }
+        .upt-header { background-color: #6f42c1; color: white; font-weight: bold; border-top-left-radius: 12px; border-top-right-radius: 12px; padding: 15px 20px; }
+        .chart-box { background: #fdfdfd; padding: 15px; border-radius: 8px; border: 1px solid #e9ecef; min-height: 380px; }
+        footer { margin-top: auto; background-color: #212529; color: #ced4da; padding: 15px 0; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/"><i class="fa-solid fa-database me-2"></i>SIKEDE</a>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle active" href="#" data-bs-toggle="dropdown">Rekapitulasi</a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/rekap/data">Data</a></li>
+                            <li><a class="dropdown-item  active" href="/rekap/kader">UPT</a></li>
+                            <li><a class="dropdown-item" href="/rekap/kader_detail">Detail Kader</a></li>
+                            <li><a class="dropdown-item" href="/rekap/penolakan">Penolakan</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <header class="header-banner text-center">
+        <div class="container">
+            <h1 class="display-6 fw-bold">Rekapitulasi kinerja kade PPKBD dan sub PPKBD</h1>
+        </div>
+    </header>
+
+    <main class="container mb-5">
+        <div class="d-flex align-items-center mb-4">
+            <h3 class="text-secondary fw-bold mb-0"><i class="fa-solid fa-users-gear me-2"></i>Grafik Bulanan Kinerja Kader Per UPT</h3>
+        </div>
+
+        {% if daftar_upt %}
+            {% for upt in daftar_upt %}
+            {% set upt_id = upt | replace(' ', '_') | replace('.', '_') | replace('-', '_') %}
+            <div class="card upt-card">
+                <div class="card-header upt-header d-flex justify-content-between align-items-center">
+                    <span><i class="fa-solid fa-building-user me-2"></i>{{ upt }}</span>
+                    <span class="badge bg-dark text-white">Target Terfilter: ACCEPTED</span>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <div class="chart-box">
+                                <h6 class="text-center text-warning fw-bold mb-2">Tahun 2024</h6>
+                                <canvas id="chart_{{ upt_id }}_2024" style="max-height: 220px;"></canvas>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="chart-box">
+                                <h6 class="text-center text-info fw-bold mb-2">Tahun 2025</h6>
+                                <canvas id="chart_{{ upt_id }}_2025" style="max-height: 220px;"></canvas>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="chart-box">
+                                <h6 class="text-center text-primary fw-bold mb-2">Tahun 2026</h6>
+                                <canvas id="chart_{{ upt_id }}_2026" style="max-height: 220px;"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="alert alert-warning text-center">Tidak ada data kinerja kader yang ditemukan.</div>
+        {% endif %}
+    </main>
+
+    <footer class="text-center"><p class="mb-0">Dinas PPKBD Kota Makassar 2026</p></footer>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        const namaBulan = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+        // Objek besar menampung data relasi: { UPT_ID: { 2024: [...], 2025: [...], 2026: [...] } }
+        const strukturData = {};
+
+        // Inisialisasi awal wadah array kosong (0) untuk seluruh UPT yang terdaftar
+        {% for upt in daftar_upt %}
+            {% set upt_id = upt | replace(' ', '_') | replace('.', '_') | replace('-', '_') %}
+            strukturData["{{ upt_id }}"] = {
+                2024: Array(12).fill(0),
+                2025: Array(12).fill(0),
+                2026: Array(12).fill(0)
+            };
+        {% endfor %}
+
+        // Memasukkan data dari Flask/MySQL ke dalam struktur data JavaScript
+        {% for row in data %}
+            {% set row_upt_id = row['upt'] | replace(' ', '_') | replace('.', '_') | replace('-', '_') %}
+            var uptId = "{{ row_upt_id }}";
+            var tahun = parseInt("{{ row['tahun'] }}");
+            var idxBulan = parseInt("{{ row['bulan'] }}") - 1;
+            var jumlah = {{ row['jumlah'] }};
+
+            if (strukturData[uptId] && strukturData[uptId][tahun] && idxBulan >= 0 && idxBulan < 12) {
+                strukturData[uptId][tahun][idxBulan] = jumlah;
+            }
+        {% endfor %}
+
+        // Render Grafik Secara Otomatis Menggunakan Loop JavaScript
+        Object.keys(strukturData).forEach(function(uptId) {
+            
+            // Render Grafik Tahun 2024
+            new Chart(document.getElementById('chart_' + uptId + '_2024'), {
+                type: 'bar',
+                data: {
+                    labels: namaBulan,
+                    datasets: [{
+                        data: strukturData[uptId][2024],
+                        backgroundColor: '#ffc107',
+                        borderWidth: 1
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+
+            // Render Grafik Tahun 2025
+            new Chart(document.getElementById('chart_' + uptId + '_2025'), {
+                type: 'bar',
+                data: {
+                    labels: namaBulan,
+                    datasets: [{
+                        data: strukturData[uptId][2025],
+                        backgroundColor: '#0dcaf0',
+                        borderWidth: 1
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+
+            // Render Grafik Tahun 2026
+            new Chart(document.getElementById('chart_' + uptId + '_2026'), {
+                type: 'bar',
+                data: {
+                    labels: namaBulan,
+                    datasets: [{
+                        data: strukturData[uptId][2026],
+                        backgroundColor: '#0d6efd',
+                        borderWidth: 1
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+        });
+    </script>
+</body>
+</html>

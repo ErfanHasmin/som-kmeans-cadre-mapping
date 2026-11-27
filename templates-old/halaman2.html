@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Halaman 2 - Rekap Data ACCEPTED</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 30px; }
+        table { width: 50%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: center; }
+        th { background-color: #28a745; color: white; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+        .btn { padding: 10px 15px; background: #6c757d; color: white; text-decoration: none; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h2>Rekap Data per Tahun (Status: ACCEPTED)</h2>
+    <a href="/" class="btn">&larr; Kembali ke Semua Data</a>
+    <br><br>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Tahun</th>
+                <th>Jumlah Status ACCEPTED</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rekap %}
+            <tr>
+                <td>{{ row['tahun'] }}</td>
+                <td><strong>{{ row['jumlah_accepted'] }}</strong> data</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

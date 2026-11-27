@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Elbow Method</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        table { border-collapse: collapse; width: 40%; margin-bottom: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        img { border: 1px solid #ccc; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <h2>Elbow Method Analysis</h2>
+    
+    <h3>WCSS (Inertia) Values</h3>
+    <table>
+        <tr><th>Number of Clusters (k)</th><th>WCSS Value</th></tr>
+        {% for k, wcss in wcss_data.items() %}
+        <tr>
+            <td>{{ k }}</td>
+            <td>{{ "%.2f"|format(wcss) }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <h3>Elbow Graph</h3>
+    <img src="data:image/png;base64,{{ plot_url }}" alt="Elbow Graph">
+
+    <br><br>
+    <a href="/">Back to Home</a>
+</body>
+</html>
